@@ -1,217 +1,204 @@
 <template>
-  <div class="space-y-8">
-    <!-- Cabeçalho -->
-    <div class="flex justify-between items-center">
-      <h1 class="text-3xl font-semibold text-gray-800">Usuários</h1>
-
-      <RouterLink
-        to="/dashboard/users/create"
-        class="bg-[#093F87] text-white px-4 py-2 rounded-lg hover:bg-[#0B56B3] transition"
-      >
-        Novo Usuário
-      </RouterLink>
-    </div>
-
+  <div class="space-y-6">
     <!-- Toast -->
-    <div
-      v-if="toastMessage"
-      class="fixed top-4 right-4 bg-green-600 text-white px-4 py-2 rounded shadow-lg animate-fade z-50"
-    >
-      {{ toastMessage }}
-    </div>
-
-    <!-- Filtros -->
-    <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200">
-      <form
-        @submit.prevent="applyFilters"
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+    <transition name="toast">
+      <div
+        v-if="toastMessage"
+        class="fixed top-16 right-6 z-50 flex items-center gap-3 bg-white rounded-xl px-5 py-3.5"
+        style="box-shadow: 0 12px 48px -8px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.04)"
       >
-        <input
-          v-model="filters.supplier_code"
-          type="text"
-          placeholder="Pesquisar por código"
-          class="input"
-          @input="onFilterChange"
-        />
+        <div
+          class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+          style="background: #f0fdf4"
+        >
+          <CheckCircleIcon class="w-5 h-5" style="color: #16a34a" />
+        </div>
+        <span class="text-sm font-medium text-gray-800">{{ toastMessage }}</span>
+      </div>
+    </transition>
 
-        <input
-          v-model="filters.name"
-          type="text"
-          placeholder="Pesquisar por nome"
-          class="input"
-          @input="onFilterChange"
-        />
+    <!-- Card único -->
+    <div
+      class="overflow-hidden rounded-2xl bg-white"
+      style="box-shadow: 0 4px 16px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)"
+    >
+      <div class="h-1.5" style="background: linear-gradient(to right, #0A1E44, #093F87, #1565C0)"></div>
 
-        <select v-model="filters.user_type" class="input" @change="onFilterChange">
-          <option value="">Todos os perfis</option>
-          <option v-for="r in roles" :key="r.id" :value="r.id">
-            {{ r.type }}
-          </option>
-        </select>
+      <div class="p-6">
+        <!-- Título + Busca + Filtro + Ação -->
+        <div class="flex items-center gap-3 mb-5">
+          <h2 class="text-xl font-bold text-gray-900 shrink-0">Usuários</h2>
 
-        <div class="flex gap-2">
-          <button
-            type="submit"
-            class="flex-1 bg-[#093F87] text-white rounded-lg py-2 hover:bg-[#0B56B3] transition font-medium"
+          <div class="relative ml-auto max-w-sm w-full">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+              <MagnifyingGlassIcon class="w-4 h-4" />
+            </span>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Buscar por nome ou código..."
+              class="input-search w-full pl-9 pr-3"
+              @input="onSearchChange"
+            />
+          </div>
+
+          <select
+            v-model="filters.user_type"
+            class="input-filter shrink-0"
+            @change="applyFilters"
           >
-            Filtrar
-          </button>
+            <option value="">Todos os perfis</option>
+            <option v-for="r in roles" :key="r.id" :value="r.id">
+              {{ r.type }}
+            </option>
+          </select>
+
+          <SuccessButton @click="handleExport" class="shrink-0">
+            <ArrowDownTrayIcon class="w-4 h-4" />
+            Exportar Excel
+          </SuccessButton>
+
+          <PrimaryButton @click="router.push('/dashboard/users/create')" class="shrink-0">
+            <UserPlusIcon class="w-4 h-4" />
+            Novo Usuário
+          </PrimaryButton>
+        </div>
+
+        <!-- Chip de filtro ativo -->
+        <div v-if="hasActiveFilters" class="flex items-center gap-2 mb-4">
+          <span
+            v-if="filters.user_type"
+            class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 ring-1 ring-blue-600/20"
+          >
+            {{ activeFilterLabel }}
+            <button
+              @click="clearTypeFilter"
+              class="ml-0.5 rounded-full p-0.5 hover:bg-blue-200/50 transition"
+            >
+              <XMarkIcon class="w-3 h-3" />
+            </button>
+          </span>
 
           <button
-            type="button"
             @click="resetFilters"
-            class="flex-1 bg-gray-200 text-gray-700 rounded-lg py-2 hover:bg-gray-300 transition font-medium"
+            class="text-xs text-gray-400 hover:text-gray-600 transition-colors ml-auto"
           >
-            Limpar
+            Limpar filtros
           </button>
         </div>
-      </form>
-    </div>
 
-    <!-- Tabela -->
-    <div class="overflow-x-auto bg-white rounded-xl shadow border border-gray-200">
-      <div v-if="loading" class="p-6 space-y-4">
-        <div v-for="n in 5" :key="n" class="animate-pulse h-6 bg-gray-200 rounded"></div>
-      </div>
+        <!-- Tabela -->
+        <div class="overflow-x-auto">
+          <div v-if="loading" class="space-y-3 py-4">
+            <div v-for="n in 5" :key="n" class="animate-pulse h-5 bg-gray-100 rounded-lg"></div>
+          </div>
 
-      <table v-else class="min-w-full">
-        <thead class="bg-gray-100 text-gray-600 text-sm">
-          <tr>
-            <!-- Código -->
-            <th class="th cursor-pointer select-none relative" @click="changeSort('supplier_code')">
-              Código
-              <span class="sort-icon">
-                <ChevronUpIcon
-                  v-if="sortBy === 'supplier_code' && sortDir === 'asc'"
-                  class="w-4 h-4"
-                />
-                <ChevronDownIcon
-                  v-if="sortBy === 'supplier_code' && sortDir === 'desc'"
-                  class="w-4 h-4"
-                />
-              </span>
-            </th>
+          <table v-else class="min-w-full text-[15px]">
+            <thead>
+              <tr class="border-b border-gray-100" style="background: rgba(248,250,252,0.8)">
+                <th class="th cursor-pointer select-none" @click="changeSort('supplier_code')">
+                  <div class="flex items-center gap-1">
+                    Código
+                    <ChevronUpIcon
+                      v-if="sortBy === 'supplier_code' && sortDir === 'asc'"
+                      class="w-3.5 h-3.5 text-gray-400"
+                    />
+                    <ChevronDownIcon
+                      v-if="sortBy === 'supplier_code' && sortDir === 'desc'"
+                      class="w-3.5 h-3.5 text-gray-400"
+                    />
+                  </div>
+                </th>
 
-            <!-- Nome -->
-            <th class="th cursor-pointer select-none relative" @click="changeSort('name')">
-              Nome
-              <span class="sort-icon">
-                <ChevronUpIcon v-if="sortBy === 'name' && sortDir === 'asc'" class="w-4 h-4" />
-                <ChevronDownIcon v-if="sortBy === 'name' && sortDir === 'desc'" class="w-4 h-4" />
-              </span>
-            </th>
+                <th class="th cursor-pointer select-none" @click="changeSort('name')">
+                  <div class="flex items-center gap-1">
+                    Nome
+                    <ChevronUpIcon v-if="sortBy === 'name' && sortDir === 'asc'" class="w-3.5 h-3.5 text-gray-400" />
+                    <ChevronDownIcon v-if="sortBy === 'name' && sortDir === 'desc'" class="w-3.5 h-3.5 text-gray-400" />
+                  </div>
+                </th>
 
-            <!-- Perfil -->
-            <th class="th cursor-pointer select-none relative" @click="changeSort('roleName')">
-              Perfil
-              <span class="sort-icon">
-                <ChevronUpIcon v-if="sortBy === 'roleName' && sortDir === 'asc'" class="w-4 h-4" />
-                <ChevronDownIcon
-                  v-if="sortBy === 'roleName' && sortDir === 'desc'"
-                  class="w-4 h-4"
-                />
-              </span>
-            </th>
+                <th class="th cursor-pointer select-none" @click="changeSort('roleName')">
+                  <div class="flex items-center gap-1">
+                    Perfil
+                    <ChevronUpIcon v-if="sortBy === 'roleName' && sortDir === 'asc'" class="w-3.5 h-3.5 text-gray-400" />
+                    <ChevronDownIcon v-if="sortBy === 'roleName' && sortDir === 'desc'" class="w-3.5 h-3.5 text-gray-400" />
+                  </div>
+                </th>
 
-            <!-- Exluir -->
-            <th class="th text-center w-32">Exluir</th>
-          </tr>
-        </thead>
+                <th class="px-4 py-3 text-center text-sm font-semibold text-gray-600 w-28">Ações</th>
+              </tr>
+            </thead>
 
-        <tbody>
-          <tr
-            v-for="user in paginatedUsers"
-            :key="user.id"
-            :class="[
-              'border-b transition',
-              user.id === highlightId ? 'bg-blue-50 animate-rowHighlight' : 'hover:bg-gray-50',
-            ]"
-          >
-            <td class="td">{{ user.supplier_code }}</td>
-            <td class="td">{{ user.name }}</td>
-            <td class="td">{{ user.roleName }}</td>
+            <tbody>
+              <tr
+                v-for="user in paginatedUsers"
+                :key="user.id"
+                class="border-b border-gray-50 last:border-0 transition-colors"
+                :class="user.id === highlightId ? 'bg-blue-50 animate-rowHighlight' : 'hover:bg-gray-50/50'"
+              >
+                <td class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{{ user.supplier_code }}</td>
+                <td class="px-4 py-3 text-gray-700 whitespace-nowrap">{{ user.name }}</td>
+                <td class="px-4 py-3">
+                  <span
+                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1"
+                    :class="roleBadgeClass(user.roleName)"
+                  >
+                    {{ user.roleName }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <div class="flex items-center justify-center gap-1">
+                    <button
+                      @click="router.push({ name: 'user-edit', params: { id: user.id }, query: { code: user.supplier_code, name: user.name, role: user.user_type_id } })"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-all duration-200"
+                      title="Editar usuário"
+                    >
+                      <PencilSquareIcon class="w-[18px] h-[18px]" />
+                    </button>
+                    <button
+                      @click="openDelete(user)"
+                      class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all duration-200"
+                      title="Excluir usuário"
+                    >
+                      <TrashIcon class="w-[18px] h-[18px]" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
 
-            <!-- Célula Ações -->
-            <td class="td text-left">
-              <div class="flex justify-left items-center gap-4">
-                <button @click="openDelete(user)">
-                  <TrashIcon class="w-5 h-5 text-red-500 hover:text-red-700 cursor-pointer" />
-                </button>
-              </div>
-            </td>
-          </tr>
+              <tr v-if="!loading && paginatedUsers.length === 0">
+                <td colspan="4" class="px-4 py-12 text-center text-gray-400">
+                  {{ searchQuery ? 'Nenhum usuário encontrado para a busca.' : 'Nenhum usuário cadastrado.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-          <tr v-if="!loading && paginatedUsers.length === 0">
-            <td colspan="4" class="text-center py-6 text-gray-500">
-              Nenhum usuário encontrado. Ajuste os filtros ou limpe a pesquisa.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Paginação -->
-    <div
-      v-if="!loading && totalItems > 0"
-      class="flex flex-col items-center justify-center gap-3 text-sm text-gray-600 mt-6"
-    >
-      <!-- Texto estilo GitHub / Stripe -->
-      <div class="text-gray-700">
-        Mostrando
-        <span class="font-semibold">{{ pageStart }}</span> –
-        <span class="font-semibold">{{ pageEnd }}</span>
-        de
-        <span class="font-semibold">{{ totalItems }}</span>
-        usuários
-      </div>
-
-      <!-- Paginação moderna -->
-      <div class="flex items-center gap-1">
-        <button
-          class="px-2 py-1 rounded-lg border text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="currentPage === 1"
-          @click="goToPage(1)"
+        <!-- Paginação -->
+        <div
+          v-if="!loading && totalItems > 0"
+          class="mt-5 flex flex-wrap gap-2"
+          style="border-top: 1px solid rgba(0,0,0,0.04); padding-top: 1rem"
         >
-          «
-        </button>
-
-        <button
-          class="px-2 py-1 rounded-lg border text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="currentPage === 1"
-          @click="goToPage(currentPage - 1)"
-        >
-          ‹
-        </button>
-
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          class="px-3 py-1 rounded-lg border"
-          :class="
-            page === currentPage
-              ? 'bg-[#093F87] text-white border-none shadow-sm'
-              : 'bg-white hover:bg-gray-50'
-          "
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
-
-        <button
-          class="px-2 py-1 rounded-lg border text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="currentPage === totalPages"
-          @click="goToPage(currentPage + 1)"
-        >
-          ›
-        </button>
-
-        <button
-          class="px-2 py-1 rounded-lg border text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="currentPage === totalPages"
-          @click="goToPage(totalPages)"
-        >
-          »
-        </button>
+          <template v-for="(link, idx) in paginationLinks" :key="idx">
+            <button
+              v-if="link.page !== null"
+              @click="goToPage(link.page)"
+              class="rounded-lg border px-3 py-1.5 text-sm font-medium transition"
+              :class="link.active
+                ? 'pg-active text-white border-transparent'
+                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'"
+              v-html="link.label"
+            />
+            <span
+              v-else
+              class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-300"
+              v-html="link.label"
+            />
+          </template>
+        </div>
       </div>
     </div>
 
@@ -222,14 +209,27 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
+import { exportToExcel } from '@/utils/exportExcel'
 
-import { ChevronUpIcon, ChevronDownIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { SuccessButton, PrimaryButton } from '@jagua/ui'
+import {
+  ChevronUpIcon,
+  ChevronDownIcon,
+  TrashIcon,
+  PencilSquareIcon,
+  UserPlusIcon,
+  MagnifyingGlassIcon,
+  XMarkIcon,
+  CheckCircleIcon,
+  ArrowDownTrayIcon,
+} from '@heroicons/vue/24/outline'
 
 import ConfirmDeleteModal from '@/components/modals/ConfirmDeleteModal.vue'
 
 const route = useRoute()
+const router = useRouter()
 
 // Modal de exclusão
 const showDeleteModal = ref(false)
@@ -246,8 +246,9 @@ const confirmDelete = async () => {
   await loadUsers()
 }
 
-// Filtros
-const filters = ref({ name: '', supplier_code: '', user_type: '' })
+// Busca e Filtros
+const searchQuery = ref('')
+const filters = ref({ user_type: '' })
 
 // Dados
 const roles = ref([])
@@ -267,6 +268,25 @@ const perPage = ref(20)
 const getRoleName = (id) => {
   const r = roles.value.find((role) => role.id === id)
   return r ? r.type : ''
+}
+
+const activeFilterLabel = computed(() => {
+  if (!filters.value.user_type) return ''
+  const r = roles.value.find((role) => role.id === Number(filters.value.user_type))
+  return r ? r.type : ''
+})
+
+const hasActiveFilters = computed(() => !!filters.value.user_type || !!searchQuery.value)
+
+const roleBadgeClass = (roleName) => {
+  const name = roleName?.toLowerCase() || ''
+  if (name === 'vendedor') return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20'
+  if (name === 'diretor') return 'bg-purple-50 text-purple-700 ring-purple-600/20'
+  if (name === 'supervisor') return 'bg-amber-50 text-amber-700 ring-amber-600/20'
+  if (name === 'coordenador') return 'bg-sky-50 text-sky-700 ring-sky-600/20'
+  if (name === 'gerente filial') return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20'
+  if (name === 'administrador') return 'bg-red-50 text-red-700 ring-red-600/20'
+  return 'bg-blue-50 text-blue-700 ring-blue-600/20'
 }
 
 const loadRoles = async () => {
@@ -294,11 +314,14 @@ const filteredUsers = ref([])
 const applyFilters = () => {
   let list = [...allUsers.value]
 
-  if (filters.value.name)
-    list = list.filter((u) => u.name?.toLowerCase().includes(filters.value.name.toLowerCase()))
-
-  if (filters.value.supplier_code)
-    list = list.filter((u) => u.supplier_code?.toString().includes(filters.value.supplier_code))
+  if (searchQuery.value) {
+    const term = searchQuery.value.toLowerCase()
+    list = list.filter(
+      (u) =>
+        u.name?.toLowerCase().includes(term) ||
+        u.supplier_code?.toString().includes(term),
+    )
+  }
 
   if (filters.value.user_type) {
     const typeId = Number(filters.value.user_type)
@@ -318,10 +341,22 @@ const applyFilters = () => {
   currentPage.value = 1
 }
 
-const onFilterChange = () => applyFilters()
+let debounceTimer = null
+const onSearchChange = () => {
+  clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    applyFilters()
+  }, 300)
+}
+
+const clearTypeFilter = () => {
+  filters.value.user_type = ''
+  applyFilters()
+}
 
 const resetFilters = () => {
-  filters.value = { name: '', supplier_code: '', user_type: '' }
+  searchQuery.value = ''
+  filters.value = { user_type: '' }
   applyFilters()
 }
 
@@ -344,27 +379,49 @@ const paginatedUsers = computed(() => {
   return filteredUsers.value.slice(start, start + perPage.value)
 })
 
-const pageStart = computed(() =>
-  totalItems.value === 0 ? 0 : (currentPage.value - 1) * perPage.value + 1,
-)
-const pageEnd = computed(() => Math.min(currentPage.value * perPage.value, totalItems.value))
+const paginationLinks = computed(() => {
+  const links = []
 
-const visiblePages = computed(() => {
-  const range = []
+  // Anterior
+  links.push({
+    label: '&laquo; Anterior',
+    page: currentPage.value > 1 ? currentPage.value - 1 : null,
+    active: false,
+  })
+
+  // Páginas
   const max = 5
   let start = Math.max(1, currentPage.value - 2)
   let end = Math.min(totalPages.value, start + max - 1)
-
   if (end - start < max - 1) start = Math.max(1, end - max + 1)
 
-  for (let p = start; p <= end; p++) range.push(p)
+  for (let p = start; p <= end; p++) {
+    links.push({ label: String(p), page: p, active: p === currentPage.value })
+  }
 
-  return range
+  // Próximo
+  links.push({
+    label: 'Próximo &raquo;',
+    page: currentPage.value < totalPages.value ? currentPage.value + 1 : null,
+    active: false,
+  })
+
+  return links
 })
 
 const goToPage = (page) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
+}
+
+const handleExport = () => {
+  const columns = [
+    { key: 'supplier_code', label: 'Código' },
+    { key: 'name', label: 'Nome' },
+    { key: 'roleName', label: 'Perfil' },
+  ]
+
+  exportToExcel(filteredUsers.value, columns, 'ejagua_usuarios')
 }
 
 onMounted(async () => {
@@ -376,49 +433,77 @@ onMounted(async () => {
     toastMessage.value = 'Usuário criado com sucesso!'
     setTimeout(() => (toastMessage.value = ''), 2500)
   }
+
+  if (route.query.updated_id) {
+    highlightId.value = Number(route.query.updated_id)
+    toastMessage.value = 'Usuário atualizado com sucesso!'
+    setTimeout(() => (toastMessage.value = ''), 2500)
+  }
 })
 </script>
 
 <style scoped>
-.input {
-  @apply border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-[#093F87] outline-none;
+.input-search {
+  @apply rounded-lg border border-gray-300 py-2 text-[15px] text-gray-900 uppercase placeholder-gray-400 placeholder:normal-case transition-all duration-200 focus:outline-none;
+}
+
+.input-search:focus {
+  border-color: #093F87;
+  box-shadow: 0 0 0 3px rgba(9, 63, 135, 0.1);
+}
+
+.input-filter {
+  @apply rounded-lg border border-gray-200 bg-white px-3 py-2 text-[15px] text-gray-600 transition-all duration-200 focus:outline-none appearance-none cursor-pointer;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem 1rem;
+}
+
+.input-filter:focus {
+  border-color: #093F87;
+  box-shadow: 0 0 0 3px rgba(9, 63, 135, 0.1);
 }
 
 .th {
-  @apply py-3 px-4 text-left font-medium;
+  @apply px-4 py-3 text-left text-sm font-semibold text-gray-600;
 }
 
-.td {
-  @apply py-3 px-4 text-sm;
+.btn-primary {
+  background: linear-gradient(135deg, #093F87 0%, #0B56B3 100%);
+  box-shadow: 0 4px 14px 0 rgba(9, 63, 135, 0.35);
 }
 
-.sort-icon {
-  @apply absolute right-3 top-1/2 -translate-y-1/2;
+.btn-primary:hover {
+  background: linear-gradient(135deg, #0B56B3 0%, #1565C0 100%);
+  box-shadow: 0 6px 20px 0 rgba(9, 63, 135, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px 0 rgba(9, 63, 135, 0.3);
+}
+
+.pg-active {
+  background: linear-gradient(135deg, #093F87 0%, #0B56B3 100%);
+  box-shadow: 0 2px 8px 0 rgba(9, 63, 135, 0.3);
 }
 
 @keyframes rowHighlight {
-  0% {
-    background-color: #dbeafe;
-  }
-  100% {
-    background-color: transparent;
-  }
+  0% { background-color: #dbeafe; }
+  100% { background-color: transparent; }
 }
 .animate-rowHighlight {
   animation: rowHighlight 2s ease-out;
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.animate-fade {
-  animation: fade 0.4s ease-out;
+.toast-enter-active { transition: all 0.3s ease-out; }
+.toast-leave-active { transition: all 0.2s ease-in; }
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(20px);
 }
 </style>

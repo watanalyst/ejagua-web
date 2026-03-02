@@ -1,5 +1,6 @@
 import axios from 'axios'
 import router from '@/router'
+import { getToken, clearAuth } from './storage'
 
 // ✅ Instância Axios centralizada
 const api = axios.create({
@@ -21,7 +22,7 @@ api.interceptors.request.use(
     const endpointPath = config.url?.replace(config.baseURL, '') || ''
 
     if (!publicEndpoints.some((path) => endpointPath.startsWith(path))) {
-      const token = localStorage.getItem('token')
+      const token = getToken()
       if (token) {
         config.headers.Authorization = `Bearer ${token}`
       }
@@ -52,8 +53,7 @@ api.interceptors.response.use(
     // 🔒 Sessão expirada
     if (status === 401 || status === 419) {
       console.warn('⚠️ Sessão expirada ou token inválido.')
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+      clearAuth()
       router.push('/login')
     }
 

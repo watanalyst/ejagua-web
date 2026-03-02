@@ -1,19 +1,30 @@
 <template>
-  <div class="flex min-h-screen text-gray-800 bg-gray-100/0">
-    <!-- Sidebar -->
+  <div class="min-h-screen bg-gray-50">
+    <!-- Linha de acento full-width — unifica sidebar + navbar -->
+    <div
+      class="fixed top-0 left-0 right-0 h-[2px] z-50"
+      style="background: linear-gradient(to right, #0A1E44, #093F87, #1565C0)"
+    ></div>
+
     <AppSidebar />
 
-    <!-- Conteúdo da direita -->
     <div
-      class="flex flex-col flex-1 transition-all duration-300"
+      class="flex flex-col min-h-screen transition-all duration-300"
       :class="sidebarOpen ? 'ml-48' : 'ml-14'"
     >
-      <!-- Navbar -->
       <AppNavbar @toggleSidebar="toggleSidebar" />
 
-      <!-- Conteúdo dinâmico -->
-      <main class="flex-1 p-8 bg-gray-50/80 backdrop-blur-[1px]">
-        <router-view />
+      <main class="flex-1 p-6 lg:p-8">
+        <router-view v-slot="{ Component }">
+          <transition
+            enter-active-class="transition-all duration-300 ease-out"
+            enter-from-class="opacity-0 translate-y-2"
+            enter-to-class="opacity-100 translate-y-0"
+            mode="out-in"
+          >
+            <component :is="Component" />
+          </transition>
+        </router-view>
       </main>
     </div>
   </div>
@@ -24,10 +35,7 @@ import { ref, provide } from 'vue'
 import AppSidebar from './AppSidebar.vue'
 import AppNavbar from './AppNavbar.vue'
 
-// Estado compartilhado do sidebar
 const sidebarOpen = ref(true)
-
-// Torna o estado disponível para o AppSidebar via inject()
 provide('sidebarOpen', sidebarOpen)
 
 const toggleSidebar = () => {

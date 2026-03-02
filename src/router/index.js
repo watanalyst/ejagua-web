@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { getToken } from '@/services/storage'
 
 // Telas públicas
 import LoginView from '@/views/auth/LoginView.vue'
-import RecuperarSenhaView from '@/views/auth/RecuperarSenhaView.vue'
+import ForgotPasswordView from '@/views/auth/ForgotPasswordView.vue'
 
 // Layout principal
 import DashboardLayout from '@/layouts/DashboardLayout.vue'
@@ -10,16 +11,20 @@ import DashboardLayout from '@/layouts/DashboardLayout.vue'
 // Módulo Usuários
 import UsersView from '@/views/dashboard/users/UsersView.vue'
 import UserCreateView from '@/views/dashboard/users/UserCreateView.vue'
+import UserEditView from '@/views/dashboard/users/UserEditView.vue'
+
+// Módulo Clientes
+import CustomersView from '@/views/dashboard/customers/CustomersView.vue'
 
 // Alterar Senha
-import AlterarSenhaView from '@/views/dashboard/AlterarSenhaView.vue'
+import ChangePasswordView from '@/views/dashboard/ChangePasswordView.vue'
 
 const routes = [
   // 🟢 Login
   { path: '/login', name: 'login', component: LoginView },
 
   // 🟢 Recuperar Senha (pública)
-  { path: '/recuperar-senha', name: 'recuperar-senha', component: RecuperarSenhaView },
+  { path: '/recuperar-senha', name: 'forgot-password', component: ForgotPasswordView },
 
   // 🟢 Área logada (Dashboard)
   {
@@ -30,6 +35,7 @@ const routes = [
         path: '',
         name: 'dashboard',
         component: () => import('@/views/dashboard/HomeView.vue'),
+        meta: { title: 'Painel' },
       },
 
       // 👥 Módulo Usuários
@@ -37,18 +43,35 @@ const routes = [
         path: 'users',
         name: 'users',
         component: UsersView,
+        meta: { title: 'Usuários' },
       },
       {
         path: 'users/create',
         name: 'user-create',
         component: UserCreateView,
+        meta: { title: 'Novo Usuário', parent: { name: 'users', title: 'Usuários' } },
+      },
+      {
+        path: 'users/:id/edit',
+        name: 'user-edit',
+        component: UserEditView,
+        meta: { title: 'Editar Usuário', parent: { name: 'users', title: 'Usuários' } },
+      },
+
+      // 🏢 Módulo Clientes
+      {
+        path: 'customers',
+        name: 'customers',
+        component: CustomersView,
+        meta: { title: 'Clientes' },
       },
 
       // 🔐 Alterar senha do usuário logado
       {
-        path: 'alterar-senha',
-        name: 'alterar-senha',
-        component: AlterarSenhaView,
+        path: 'change-password',
+        name: 'change-password',
+        component: ChangePasswordView,
+        meta: { title: 'Alterar Senha' },
       },
     ],
   },
@@ -64,7 +87,7 @@ const router = createRouter({
 
 // 🔒 Proteção de rotas
 router.beforeEach((to, from, next) => {
-  const isAuthenticated = !!localStorage.getItem('token')
+  const isAuthenticated = !!getToken()
 
   if (!isAuthenticated && to.path.startsWith('/dashboard')) {
     next('/login')
